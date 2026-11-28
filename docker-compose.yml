@@ -1,0 +1,38 @@
+services:
+  hexstrike-ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hexstrike-ai:local
+    init: true
+    restart: unless-stopped
+    environment:
+      HEXSTRIKE_HOST: 0.0.0.0
+      HEXSTRIKE_PORT: 8888
+      PYTHONUNBUFFERED: "1"
+    ports:
+      # Keep the API local to this host by default.
+      - "127.0.0.1:8888:8888"
+    volumes:
+      - hexstrike-files:/tmp/hexstrike_files
+      - hexstrike-envs:/tmp/hexstrike_envs
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+      - /run:size=16m,mode=755
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    healthcheck:
+      # /health checks for installed external tools, so allow it time to complete.
+      test: ["CMD", "curl", "--fail", "--max-time", "25", "http://127.0.0.1:8888/health"]
+      interval: 60s
+      timeout: 30s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  hexstrike-files:
+  hexstrike-envs:
