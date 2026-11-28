@@ -1,36 +1,39 @@
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    FLASK_ENV=production
+    HEXSTRIKE_HOST=0.0.0.0 \
+    HEXSTRIKE_PORT=8888
 
 WORKDIR /app
 
+# Install basic runtime dependencies plus Chromium for the optional browser agent.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
+    ca-certificates \
+    chromium \
+    chromium-driver \
     curl \
+    dnsutils \
     git \
     libffi-dev \
     libssl-dev \
     nmap \
-    dnsutils \
-    netcat-openbsd \
-    iputils-ping \
-    chromium \
-    chromium-driver \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin hexstrike \
+    && mkdir -p /tmp/hexstrike_files /tmp/hexstrike_envs \
+    && chown -R hexstrike:hexstrike /tmp/hexstrike_files /tmp/hexstrike_envs /home/hexstrike
 
-COPY requirements.txt .
-
+COPY requirements.txt ./requirements.txt
 RUN python -m pip install --upgrade pip && \
     python -m pip install -r requirements.txt
 
-COPY . .
+COPY --chown=hexstrike:hexstrike . .
+
+USER 10001:10001
 
 EXPOSE 8888
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-    CMD curl --fail http://127.0.0.1:8888/health || exit 1
-
-CMD ["python", "hexstrike_server.py", "--host", "0.0.0.0", "--port", "8888"]
+CMD ["python", "hexstrike_server.py", "--port", "8888"]
